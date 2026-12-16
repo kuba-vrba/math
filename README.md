@@ -8,7 +8,7 @@ Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i off
 
 ## Jazyky, motiv a celá obrazovka
 
-- přepínač jazyků v hlavičce: **čeština**, **angličtina** a **vietnamština** — volba se pamatuje v prohlížeči,
+- přepínač jazyků v hlavičce s vlaječkami: **čeština**, **angličtina**, **němčina**, **španělština** a **vietnamština** — volba se pamatuje v prohlížeči,
 - přepínač **světlého a tmavého režimu** (ikona měsíce/slunce), volba se také pamatuje,
 - plátno geometrie lze roztáhnout na **celou obrazovku** tlačítkem vpravo nahoře (nebo klávesou `F`).
 
@@ -57,6 +57,8 @@ styles.css        – vzhled, světlý a tmavý motiv, responzivita
 js/i18n.js        – překladový engine a přepínání jazyka
 js/lang-cs.js     – české texty
 js/lang-en.js     – anglické texty
+js/lang-de.js     – německé texty
+js/lang-es.js     – španělské texty
 js/lang-vi.js     – vietnamské texty
 js/arithmetic.js  – výpočty zlomků a generování postupu
 js/geometry.js    – plátno, rýsování, vlastnosti a transformace

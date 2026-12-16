@@ -32,6 +32,8 @@ a vietnamštině. Běží čistě v prohlížeči, offline, bez serveru, bez bui
 | `styles.css` | všechny styly; světlá i tmavá paleta přes CSS proměnné, responzivita, fullscreen, plátno |
 | `js/lang-cs.js` | český slovník (`window.MatikaTranslations.cs`) |
 | `js/lang-en.js` | anglický slovník (`window.MatikaTranslations.en`) |
+| `js/lang-de.js` | německý slovník (`window.MatikaTranslations.de`) |
+| `js/lang-es.js` | španělský slovník (`window.MatikaTranslations.es`) |
 | `js/lang-vi.js` | vietnamský slovník (`window.MatikaTranslations.vi`) |
 | `js/i18n.js` | engine překladů, detekce jazyka, `t`, `tp`, `apply`, `set`, persistence |
 | `js/arithmetic.js` | výpočet zlomků, generování kroků, výsledek, historie |
@@ -44,7 +46,7 @@ a vietnamštině. Běží čistě v prohlížeči, offline, bez serveru, bez bui
 V `index.html` na konci body, všechno s `defer`, v tomto pořadí:
 
 ```
-lang-cs.js → lang-en.js → lang-vi.js → i18n.js → arithmetic.js → geometry.js → app.js
+lang-cs.js → lang-en.js → lang-de.js → lang-es.js → lang-vi.js → i18n.js → arithmetic.js → geometry.js → app.js
 ```
 
 `js/app.js` na `DOMContentLoaded`:
@@ -69,12 +71,13 @@ Engine drží aktuální jazyk v `MatikaI18n.get()`.
 - `t(key, params)` – vrátí text, `{placeholders}` nahradí z `params`; když klíč chybí, zkusí
   češtinu, pak vrátí samotný klíč;
 - `tp(base, n)` – plurál; čeština používá `base.one` / `base.few` / `base.many`,
-  angličtina `base.one` / `base.other`, vietnamština vždy `base.other`;
+  angličtina, němčina a španělština `base.one` / `base.other`, vietnamština vždy `base.other`;
 - `set(code)` – nastaví jazyk, uloží do `localStorage` (`matika-lang`), zavolá `apply()`
   a vyhodí `CustomEvent('matika:lang', { detail: { lang } })` na `document`;
 - `apply()` – projde DOM a přeloží atributy (viz níže), nastaví `document.title`,
-  `meta[name=description]`, `<html lang>` a hodnotu `#lang-select`;
-- `init()` – detekce z `localStorage` → `navigator.language` → `cs`, naváže change listener.
+  `meta[name=description]`, `<html lang>` a synchronizuje vlastní přepínač jazyků;
+- `init()` – detekce z `localStorage` → `navigator.language` → `cs`, sestaví nabídku
+  `#lang-menu` s vlaječkami a naváže klikání i klávesnicovou navigaci.
 
 **Atributy v HTML:**
 
@@ -86,7 +89,7 @@ Engine drží aktuální jazyk v `MatikaI18n.get()`.
 
 **Postup při novém textu:**
 
-1. přidej klíč do všech tří souborů `js/lang-*.js` (stejné klíče, stejné placeholdery);
+1. přidej klíč do všech souborů `js/lang-*.js` (cs, en, de, es, vi — stejné klíče, stejné placeholdery);
 2. použij ho v HTML atributem, nebo v JS přes `t('...')` / `tp('...', n)`;
 3. ověř, že v žádném jazyce nechybí (chybějící klíč tiše spadne do češtiny).
 
@@ -171,7 +174,7 @@ Export: `window.MatikaArithmetic = { init, refresh }`.
 ## Užitečné selektory a ID
 
 - stránky: `#page-arithmetic`, `#page-geometry`, `.page.active`, `.tab[data-page]`;
-- hlavička: `#lang-select`, `#theme-toggle`;
+- hlavička: `#lang-picker`, `#lang-toggle`, `#lang-menu`, `#lang-current`, `#lang-flag`, `#theme-toggle`;
 - aritmetika: `#fraction-form`, `#a-num`, `#a-den`, `#b-num`, `#b-den`, `#arith-error`,
   `#arith-result`, `#result-frac`, `#result-decimal`, `#result-mixed`, `#history-list`,
   `#steps-badge`, `#arith-steps`, `.op[data-op]`, `.example[data-a][data-b][data-op]`, `.step`;
@@ -191,7 +194,11 @@ Export: `window.MatikaArithmetic = { init, refresh }`.
   přestanou fungovat `.hidden = true` u výsledku/chyby.
 - **i18n a `textContent`**: `data-i18n` nesmí být na prvku, který obsahuje SVG/ikonu nebo
   další potomky – přepíše je. Ikony nech v samostatných elementech nebo použij `data-i18n-title`.
-- **Chybějící překlad**: klíč se tiše vezme z češtiny. Testuj v EN/VI a kontroluj klíče.
+- **Chybějící překlad**: klíč se tiše vezme z češtiny. Testuj ve všech jazycích (EN/DE/ES/VI) a kontroluj klíče.
+- **Přepínač jazyků není `<select>`**: `#lang-menu` je vlastní seznam s vlaječkami (inline SVG), protože
+  nativní `<option>` neumí vykreslit vlaječky offline na všech platformách. Položky se generují
+  v `js/i18n.js` z `LANGS` a `FLAGS`; nový jazyk přidej na obě místa a nezapomeň na `js/lang-*.js`
+  a `<script>` v `index.html`.
 - **Fullscreen v automatizovaném prohlížeči**: `requestFullscreen()` může tiše selhat
   (chybí user activation / Electron). Ověř, že handler volá API, stubem:
   `wrap.requestFullscreen = () => { calls++; return Promise.resolve(); };`.
@@ -213,9 +220,12 @@ Export: `window.MatikaArithmetic = { init, refresh }`.
 **Přepnutí jazyka a motivu:**
 
 ```js
-const sel = document.getElementById('lang-select');
-sel.value = 'en';
-sel.dispatchEvent(new Event('change', { bubbles: true }));
+// přes API (spolehlivé i bez otevřené nabídky)
+MatikaI18n.set('de');
+
+// přes UI: otevřít nabídku a kliknout na položku
+document.getElementById('lang-toggle').click();
+document.querySelector('#lang-menu [data-lang="es"]').click();
 document.getElementById('theme-toggle').click();
 ```
 
@@ -256,7 +266,7 @@ for code in ('cs', 'en', 'vi'):
 **Validace před dokončením:**
 
 - zkontroluj konzoli prohlížeče (žádné `error`),
-- projdi cs/en/vi × light/dark,
+- projdi cs/en/de/es/vi × light/dark,
 - vyzkoušej oba typy chyb v aritmetice (prázdné pole, dělení nulou) a jejich překlad,
 - nakresli tvar, přetáhni vrchol, přidej vrchol dvojklikem, smaž `Alt`+klikem, zkus `Shift`,
 - otestuj posun/otočení/změnu velikosti, undo, delete, clear,
@@ -264,7 +274,7 @@ for code in ('cs', 'en', 'vi'):
 
 ## Definition of done
 
-- [ ] nové texty jsou ve všech třech jazycích a žádný netvrdne česky v JS,
+- [ ] nové texty jsou ve všech jazycích (cs/en/de/es/vi) a žádný netvrdne česky v JS,
 - [ ] čísla respektují jazyk (čárka/tečka),
 - [ ] světlý i tmavý motiv čitelné, plátno překreslené,
 - [ ] žádné chyby v konzoli,
