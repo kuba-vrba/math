@@ -5,6 +5,9 @@
   'use strict';
 
   const MINUS = '−';
+  const HISTORY_KEY = 'matika-arith-history';
+  const HISTORY_MAX = 6;
+  const OPS = ['+', MINUS, '×', '÷'];
 
   function t(key, params) {
     return window.MatikaI18n ? window.MatikaI18n.t(key, params) : key;
@@ -247,6 +250,8 @@
     const form = document.getElementById('fraction-form');
     if (!form) return;
 
+    history = loadHistory();
+
     const opButtons = Array.from(document.querySelectorAll('.op'));
     opButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -390,14 +395,47 @@
     byId('steps-badge').textContent = tp('arith.steps', n);
   }
 
+  function isValidHistoryItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (OPS.indexOf(item.op) === -1) return false;
+    const values = [item.n1, item.d1, item.n2, item.d2, item.rn, item.rd];
+    const integers = values.every(function (v) { return Number.isInteger(v); });
+    return integers && item.d1 > 0 && item.d2 > 0 && item.rd > 0;
+  }
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data)) return [];
+      return data.filter(isValidHistoryItem).slice(0, HISTORY_MAX);
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveHistory() {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (err) { /* soukromý režim */ }
+  }
+
   function addHistory(vals, result) {
-    history.unshift({
+    const entry = {
       n1: vals.n1, d1: vals.d1,
       n2: vals.n2, d2: vals.d2,
       op: currentOp,
       rn: result.n, rd: result.d
+    };
+    history = history.filter(function (item) {
+      return !(item.n1 === entry.n1 && item.d1 === entry.d1 &&
+        item.n2 === entry.n2 && item.d2 === entry.d2 &&
+        item.op === entry.op && item.rn === entry.rn && item.rd === entry.rd);
     });
-    history = history.slice(0, 6);
+    history.unshift(entry);
+    history = history.slice(0, HISTORY_MAX);
+    saveHistory();
     renderHistory();
   }
 

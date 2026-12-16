@@ -17,12 +17,13 @@ Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i off
 - kalkulačka dvou zlomků pro `+`, `−`, `×` a `÷`,
 - kompletní postup krok za krokem: společný jmenovatel, práce s čitateli, krácení, smíšené číslo a desetinné vyjádření,
 - podpora záporných zlomků a nepravých zlomků,
-- historie posledních výpočtů (kliknutím se příklad znovu načte),
+- historie posledních výpočtů (kliknutím se příklad znovu načte) se ukládá v prohlížeči, takže zůstane i po obnovení stránky,
 - připravené příklady jedním kliknutím.
 
 ## Geometrie
 
 - kreslení trojúhelníků a mnohoúhelníků klikáním do mřížky,
+- kreslení kružnic: kliknutím určíš střed a tažením poloměr, kružnice se dá vybrat, posouvat i zvětšovat a v panelu výpočtů ukáže střed, poloměr, průměr, obvod a obsah,
 - přichytávání k mřížce (1 dílek = 1 jednotka),
 - těžiště a těžnice (i pro obecný mnohoúhelník),
 - výšky, ortocentrum a vyznačení pravých úhlů,
@@ -31,7 +32,8 @@ Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i off
 - posunutí tahem i přesným vektorem `dx`, `dy`,
 - otočení tahem i o zadaný úhel kolem těžiště, počátku nebo vrcholu,
 - stejnolehlost (změna velikosti) tahem i koeficientem,
-- panel výpočtů se souřadnicemi vrcholů, délkami stran, obsahem, obvodem a středem,
+- panel výpočtů se souřadnicemi vrcholů, délkami stran, obsahem, obvodem a středem (u kružnice navíc rovnice kružnice),
+- historie úprav: seznam kroků (nový tvar, vrcholy, posuny, otočení, změny velikosti), kliknutím na krok se do něj vrátíš,
 - zpět krok (i `Ctrl+Z`), mazání tvaru a mazání celého plátna.
 
 ### Ovládání
@@ -39,6 +41,7 @@ Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i off
 | Akce | Jak |
 | --- | --- |
 | Výběr tvaru | kliknutí na tvar |
+| Kreslení kružnice | nástroj **Kružnice**, stiskni střed a tažením nastav poloměr |
 | Úprava vrcholu | tažení za vrchol (funguje ve všech režimech kromě kreslení); s `Shift` se obejde přichytávání k mřížce |
 | Přidání vrcholu | dvojklik na stranu tvaru |
 | Odebrání vrcholu | `Alt` + kliknutí na vrchol (tvar musí mít aspoň 3 vrcholy) |
@@ -47,6 +50,7 @@ Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i off
 | Zrušení kreslení | `Esc` |
 | Smazání vybraného tvaru | `Delete` / `Backspace` |
 | Zpět | `Ctrl+Z` nebo tlačítko **Zpět krok** |
+| Návrat do kroku | kliknutí na položku v **Historii úprav** |
 | Celá obrazovka | tlačítko v rohu plátna nebo `F` |
 
 ## Struktura

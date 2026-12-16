@@ -61,6 +61,7 @@
       anglebis: false
     },
     draft: [],
+    circleDraft: null,
     pointer: null,
     hoverVertex: -1,
     hoverShapeId: null,
@@ -105,6 +106,71 @@
   }
   function clonePts(pts) {
     return pts.map(function (p) { return { x: p.x, y: p.y }; });
+  }
+
+  function isCircle(s) {
+    return !!s && s.type === 'circle';
+  }
+
+  function cloneShape(s) {
+    if (isCircle(s)) {
+      return {
+        id: s.id,
+        type: 'circle',
+        center: { x: s.center.x, y: s.center.y },
+        radius: s.radius
+      };
+    }
+    return { id: s.id, pts: clonePts(s.pts) };
+  }
+
+  function shapeCenter(s) {
+    return isCircle(s) ? { x: s.center.x, y: s.center.y } : centroidOf(s.pts);
+  }
+
+  function transformState(s) {
+    if (isCircle(s)) {
+      return { circle: true, center: { x: s.center.x, y: s.center.y }, radius: s.radius };
+    }
+    return clonePts(s.pts);
+  }
+
+  function translateShape(shape, snapshot, dx, dy) {
+    if (isCircle(shape)) {
+      shape.center = { x: snapshot.center.x + dx, y: snapshot.center.y + dy };
+    } else {
+      shape.pts = snapshot.pts.map(function (p) {
+        return { x: p.x + dx, y: p.y + dy };
+      });
+    }
+  }
+
+  function rotateShape(shape, snapshot, center, delta) {
+    if (isCircle(shape)) {
+      shape.center = rotatePoint(snapshot.center, center, delta);
+      shape.radius = snapshot.radius;
+    } else {
+      shape.pts = snapshot.pts.map(function (p) {
+        return rotatePoint(p, center, delta);
+      });
+    }
+  }
+
+  function scaleShape(shape, snapshot, center, k) {
+    if (isCircle(shape)) {
+      shape.center = {
+        x: center.x + (snapshot.center.x - center.x) * k,
+        y: center.y + (snapshot.center.y - center.y) * k
+      };
+      shape.radius = snapshot.radius * k;
+    } else {
+      shape.pts = snapshot.pts.map(function (p) {
+        return {
+          x: center.x + (p.x - center.x) * k,
+          y: center.y + (p.y - center.y) * k
+        };
+      });
+    }
   }
 
   function polygonArea(pts) {
@@ -285,6 +351,7 @@
     updateUI();
     updateFullscreenUI();
     renderInfo();
+    renderHistory();
   }
 
   function addDemoShape() {
@@ -477,7 +544,43 @@
     ctx.restore();
   }
 
+  function drawCircleShape(s, selected) {
+    const c = toScreen(s.center);
+    const r = Math.max(s.radius * UNIT, 0);
+    const color = selected ? COLORS.selected : COLORS.shape;
+
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = selected ? P.selectedFill : P.shapeFill;
+    ctx.fill();
+    ctx.lineWidth = selected ? 2.6 : 2;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, selected ? 4.5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = P.bg;
+    ctx.stroke();
+
+    if (!selected) return;
+
+    line(s.center, { x: s.center.x + s.radius, y: s.center.y }, COLORS.selected, {
+      dash: [5, 5], width: 1.5, alpha: 0.85
+    });
+    drawLabel('S', s.center, COLORS.selected, 9, -12);
+    drawLabel(t('geo.radiusLabel', { r: fmt(s.radius) }),
+      { x: s.center.x + s.radius / 2, y: s.center.y }, COLORS.selected, 5, -12);
+  }
+
   function drawShape(s, selected) {
+    if (isCircle(s)) {
+      drawCircleShape(s, selected);
+      return;
+    }
+
     const pts = s.pts.map(toScreen);
     if (pts.length < 2) return;
 
@@ -516,6 +619,22 @@
   }
 
   function drawGhost(g) {
+    if (isCircle(g)) {
+      const c = toScreen(g.center);
+      const r = Math.max(g.radius, 0) * UNIT;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.setLineDash([7, 6]);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = COLORS.ghost;
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     const pts = g.pts.map(toScreen);
     if (pts.length < 2) return;
     ctx.save();
@@ -533,6 +652,10 @@
   }
 
   function drawDraft() {
+    if (state.mode === 'circle') {
+      drawCircleDraft();
+      return;
+    }
     if (state.mode !== 'draw' || !state.draft.length) return;
     const pts = state.draft.map(toScreen);
 
@@ -582,8 +705,45 @@
     });
   }
 
+  function drawCircleDraft() {
+    const d = state.circleDraft;
+    if (!d) return;
+    const c = toScreen(d.center);
+    const r = Math.max(d.radius, 0) * UNIT;
+
+    if (r > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.setLineDash([7, 6]);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = COLORS.draft;
+      ctx.fillStyle = 'rgba(79, 70, 229, 0.06)';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = P.bg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = COLORS.draft;
+    ctx.stroke();
+
+    if (r > 0.5) {
+      line(d.center, { x: d.center.x + d.radius, y: d.center.y }, COLORS.draft, {
+        dash: [5, 5], width: 1.4, alpha: 0.8
+      });
+      drawScreenLabel(t('geo.radiusLabel', { r: fmt(d.radius) }),
+        c.x + r / 2 + 6, c.y - 12, COLORS.draft);
+    }
+  }
+
   /* ---------- rýsování vlastností ---------- */
   function drawFeatures(s) {
+    if (isCircle(s)) return;
     const f = state.features;
     const tri = s.pts.length === 3 ? triData(s.pts) : null;
 
@@ -877,6 +1037,35 @@
       return;
     }
 
+    if (isCircle(s)) {
+      const radius = s.radius;
+      const area = Math.PI * radius * radius;
+      const circumference = 2 * Math.PI * radius;
+
+      badge.textContent = t('geo.circle');
+
+      let html = '<div class="stat-grid">';
+      html += statTile(t('geo.stat.center'),
+        '[' + fmt(s.center.x) + '; ' + fmt(s.center.y) + ']', t('geo.sub.coords'));
+      html += statTile(t('geo.stat.radius'), fmt(radius) + ' ' + t('geo.unit'),
+        t('geo.sub.radius'));
+      html += statTile(t('geo.stat.diameter'), fmt(radius * 2) + ' ' + t('geo.unit'),
+        t('geo.sub.diameter'));
+      html += statTile(t('geo.stat.circumference'), fmt(circumference) + ' ' + t('geo.unit'),
+        t('geo.sub.circumference'));
+      html += statTile(t('geo.stat.area'), fmt(area) + ' ' + t('geo.unit2'),
+        t('geo.sub.circleArea'));
+      html += '</div>';
+
+      html += '<p class="formula-line">' + t('geo.formula.circle', {
+        cx: fmt(s.center.x), cy: fmt(s.center.y), r: fmt(radius)
+      }) + '</p>';
+
+      if (state.lastTransform) html += transformHTML(state.lastTransform);
+      info.innerHTML = html;
+      return;
+    }
+
     const pts = s.pts;
     const isTri = pts.length === 3;
     const area = polygonArea(pts);
@@ -958,11 +1147,17 @@
       });
     }
 
-    const mapping = tr.before.map(function (p, i) {
-      const after = tr.after[i] || p;
-      return VERTEX_NAMES[i] + '[' + fmt(p.x) + '; ' + fmt(p.y) + '] → ' +
-        VERTEX_NAMES[i] + '′[' + fmt(after.x) + '; ' + fmt(after.y) + ']';
-    }).join('<br>');
+    const mapping = tr.circle
+      ? t('geo.mapping.circle', {
+          x1: fmt(tr.before.center.x), y1: fmt(tr.before.center.y),
+          x2: fmt(tr.after.center.x), y2: fmt(tr.after.center.y),
+          r1: fmt(tr.before.radius), r2: fmt(tr.after.radius)
+        })
+      : tr.before.map(function (p, i) {
+          const after = tr.after[i] || p;
+          return VERTEX_NAMES[i] + '[' + fmt(p.x) + '; ' + fmt(p.y) + '] → ' +
+            VERTEX_NAMES[i] + '′[' + fmt(after.x) + '; ' + fmt(after.y) + ']';
+        }).join('<br>');
 
     return '<div class="transform-note"><strong>' + title + '</strong>' +
       '<div class="mapping">' + mapping + '</div></div>';
@@ -1044,6 +1239,7 @@
     if (!modeName(mode) || modeName(mode) === 'geo.' + mode) return;
     state.mode = mode;
     if (mode !== 'draw' && state.draft.length) state.draft = [];
+    if (mode !== 'circle' && state.circleDraft) state.circleDraft = null;
     state.hoverVertex = -1;
     state.hoverShapeId = null;
 
@@ -1107,6 +1303,10 @@
       canvas.style.cursor = 'crosshair';
       return;
     }
+    if (state.mode === 'circle') {
+      canvas.style.cursor = 'crosshair';
+      return;
+    }
     if (state.mode === 'select') {
       const hovered = findVertexAt(raw);
       if (hovered) {
@@ -1125,7 +1325,7 @@
       toast(t('geo.toast.need3'));
       return;
     }
-    pushHistory();
+    pushHistory({ key: 'geo.history.create' });
     const shape = {
       id: state.nextId++,
       pts: state.draft.map(function (p) { return { x: p.x, y: p.y }; })
@@ -1135,9 +1335,48 @@
     state.draft = [];
     state.ghost = null;
     state.lastTransform = null;
+    commitHistory();
     setMode('select');
     renderInfo();
     toast(t('geo.toast.created'));
+  }
+
+  function circleRadius(center, p) {
+    const radius = dist(center, p);
+    return state.snap ? Math.max(0, Math.round(radius)) : radius;
+  }
+
+  function finishCircle() {
+    const draft = state.circleDraft;
+    state.circleDraft = null;
+    if (!draft || draft.radius < 0.25) {
+      toast(t('geo.toast.circleRadius'));
+      draw();
+      return;
+    }
+
+    pushHistory({ key: 'geo.history.createCircle', params: { r: draft.radius } });
+    const shape = {
+      id: state.nextId++,
+      type: 'circle',
+      center: { x: draft.center.x, y: draft.center.y },
+      radius: draft.radius
+    };
+    state.shapes.push(shape);
+    state.selected = shape.id;
+    state.ghost = null;
+    state.lastTransform = null;
+    commitHistory();
+    setMode('select');
+    renderInfo();
+    draw();
+    toast(t('geo.toast.circleCreated', { r: fmt(shape.radius) }));
+  }
+
+  function cancelCircleDraft() {
+    if (!state.circleDraft) return;
+    state.circleDraft = null;
+    draw();
   }
 
   function undoDraftPoint() {
@@ -1160,8 +1399,10 @@
     if (!s) return null;
     const mode = byId('center-mode').value;
     if (mode === 'origin') return { x: 0, y: 0 };
-    if (mode === 'vertex') return { x: s.pts[0].x, y: s.pts[0].y };
-    return centroidOf(s.pts);
+    if (mode === 'vertex') {
+      return isCircle(s) ? shapeCenter(s) : { x: s.pts[0].x, y: s.pts[0].y };
+    }
+    return shapeCenter(s);
   }
 
   function applyTranslateNumeric() {
@@ -1172,16 +1413,19 @@
     if (!isFinite(dx) || !isFinite(dy)) { toast(t('geo.toast.badNumbers')); return; }
     if (dx === 0 && dy === 0) { toast(t('geo.toast.zeroVector')); return; }
 
-    pushHistory();
-    const before = clonePts(s.pts);
-    s.pts = s.pts.map(function (p) { return { x: p.x + dx, y: p.y + dy }; });
-    state.ghost = { pts: before };
+    pushHistory({ key: 'geo.history.translate', params: { x: dx, y: dy } });
+    const beforeShape = cloneShape(s);
+    const before = transformState(beforeShape);
+    translateShape(s, beforeShape, dx, dy);
+    state.ghost = beforeShape;
     state.lastTransform = {
       type: 'translate',
+      circle: isCircle(s),
       before: before,
-      after: clonePts(s.pts),
+      after: transformState(s),
       vector: { x: dx, y: dy }
     };
+    commitHistory();
     draw();
     renderInfo();
   }
@@ -1194,17 +1438,20 @@
     if (!isFinite(angle) || angle === 0) { toast(t('geo.toast.zeroAngle')); return; }
 
     const rad = angle * Math.PI / 180;
-    pushHistory();
-    const before = clonePts(s.pts);
-    s.pts = s.pts.map(function (p) { return rotatePoint(p, center, rad); });
-    state.ghost = { pts: before };
+    pushHistory({ key: 'geo.history.rotate', params: { a: angle } });
+    const beforeShape = cloneShape(s);
+    const before = transformState(beforeShape);
+    rotateShape(s, beforeShape, center, rad);
+    state.ghost = beforeShape;
     state.lastTransform = {
       type: 'rotate',
+      circle: isCircle(s),
       before: before,
-      after: clonePts(s.pts),
+      after: transformState(s),
       angle: angle,
       center: center
     };
+    commitHistory();
     draw();
     renderInfo();
   }
@@ -1217,71 +1464,145 @@
     if (!isFinite(k) || k <= 0) { toast(t('geo.toast.scalePositive')); return; }
     if (Math.abs(k - 1) < 1e-9) { toast(t('geo.toast.scaleOne')); return; }
 
-    pushHistory();
-    const before = clonePts(s.pts);
-    s.pts = s.pts.map(function (p) {
-      return {
-        x: center.x + (p.x - center.x) * k,
-        y: center.y + (p.y - center.y) * k
-      };
-    });
-    state.ghost = { pts: before };
+    pushHistory({ key: 'geo.history.scale', params: { k: k } });
+    const beforeShape = cloneShape(s);
+    const before = transformState(beforeShape);
+    scaleShape(s, beforeShape, center, k);
+    state.ghost = beforeShape;
     state.lastTransform = {
       type: 'scale',
+      circle: isCircle(s),
       before: before,
-      after: clonePts(s.pts),
+      after: transformState(s),
       k: k,
       center: center
     };
+    commitHistory();
     draw();
     renderInfo();
   }
 
   /* ---------- historie a mazání ---------- */
-  function pushHistory() {
-    state.history.push({
-      shapes: state.shapes.map(function (s) {
-        return { id: s.id, pts: clonePts(s.pts) };
-      }),
+  function snapshotState() {
+    return {
+      shapes: state.shapes.map(cloneShape),
       selected: state.selected
+    };
+  }
+
+  function restoreSnapshot(snapshot) {
+    state.shapes = snapshot.shapes.map(cloneShape);
+    state.selected = snapshot.selected;
+  }
+
+  function pushHistory(action) {
+    state.history.push({
+      before: snapshotState(),
+      after: null,
+      action: action || { key: 'geo.history.edit' }
     });
     if (state.history.length > 60) state.history.shift();
+  }
+
+  function commitHistory(action) {
+    const entry = state.history[state.history.length - 1];
+    if (!entry) return;
+    entry.after = snapshotState();
+    if (action) entry.action = action;
+    renderHistory();
+  }
+
+  function historyLabel(action) {
+    const raw = (action && action.params) || {};
+    const params = {};
+    Object.keys(raw).forEach(function (key) {
+      params[key] = typeof raw[key] === 'number' ? fmt(raw[key]) : raw[key];
+    });
+    return t((action && action.key) || 'geo.history.edit', params);
+  }
+
+  function renderHistory() {
+    const list = byId('geo-history-list');
+    if (!list) return;
+    if (!state.history.length) {
+      list.innerHTML = '<p class="empty-mini">' + t('geo.historyEmpty') + '</p>';
+      return;
+    }
+
+    const items = [];
+    for (let i = state.history.length - 1; i >= 0; i--) {
+      const label = historyLabel(state.history[i].action);
+      items.push('<button class="chip history-item" type="button" data-index="' + i + '"' +
+        ' title="' + t('geo.historyHint') + '" aria-label="' + label + '">' +
+        '<span class="history-index">' + (i + 1) + '</span>' +
+        '<span>' + label + '</span>' +
+      '</button>');
+    }
+    list.innerHTML = items.join('');
+
+    Array.from(list.querySelectorAll('.history-item')).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        restoreHistory(Number(btn.dataset.index));
+      });
+    });
+  }
+
+  function restoreHistory(index) {
+    const entry = state.history[index];
+    if (!entry || !entry.after) return;
+    restoreSnapshot(entry.after);
+    state.history = state.history.slice(0, index + 1);
+    state.ghost = null;
+    state.lastTransform = null;
+    state.drag = null;
+    state.draft = [];
+    state.circleDraft = null;
+    state.pointer = null;
+    renderInfo();
+    updateUI();
+    draw();
+    renderHistory();
+    toast(t('geo.toast.historyRestored'));
   }
 
   function undo() {
     const prev = state.history.pop();
     if (!prev) { toast(t('geo.toast.nothingUndo')); return; }
-    state.shapes = prev.shapes;
-    state.selected = prev.selected;
+    restoreSnapshot(prev.before);
     state.ghost = null;
     state.lastTransform = null;
     state.drag = null;
     state.draft = [];
+    state.circleDraft = null;
     renderInfo();
     updateUI();
     draw();
+    renderHistory();
   }
 
   function deleteSelected() {
     const s = getSelected();
     if (!s) { toast(t('geo.toast.noShapeDelete')); return; }
-    pushHistory();
+    pushHistory({ key: 'geo.history.delete' });
     state.shapes = state.shapes.filter(function (x) { return x !== s; });
     state.selected = null;
     state.ghost = null;
     state.lastTransform = null;
+    commitHistory();
     renderInfo();
     draw();
   }
 
   function clearAll() {
     if (!state.shapes.length) { toast(t('geo.toast.alreadyEmpty')); return; }
-    pushHistory();
+    pushHistory({ key: 'geo.history.clear' });
     state.shapes = [];
     state.selected = null;
     state.ghost = null;
     state.lastTransform = null;
     state.draft = [];
+    state.circleDraft = null;
+    commitHistory();
     renderInfo();
     updateUI();
     draw();
@@ -1299,12 +1620,18 @@
   /* ---------- interakce s plátnem ---------- */
   function hitShape(p) {
     for (let i = state.shapes.length - 1; i >= 0; i--) {
-      if (pointInPolygon(p, state.shapes[i].pts)) return state.shapes[i];
+      const s = state.shapes[i];
+      if (isCircle(s)) {
+        if (dist(p, s.center) <= s.radius + 10 / UNIT) return s;
+      } else if (pointInPolygon(p, s.pts)) {
+        return s;
+      }
     }
     return null;
   }
 
   function hitVertex(shape, p) {
+    if (isCircle(shape)) return -1;
     const tol = 12 / UNIT;
     for (let i = 0; i < shape.pts.length; i++) {
       if (dist(p, shape.pts[i]) <= tol) return i;
@@ -1336,6 +1663,7 @@
     let best = null;
     for (let i = state.shapes.length - 1; i >= 0; i--) {
       const shape = state.shapes[i];
+      if (isCircle(shape)) continue;
       for (let j = 0; j < shape.pts.length; j++) {
         const k = (j + 1) % shape.pts.length;
         const hit = closestOnSegment(p, shape.pts[j], shape.pts[k]);
@@ -1348,12 +1676,13 @@
   }
 
   function addVertexOnEdge(edge) {
-    pushHistory();
+    pushHistory({ key: 'geo.history.vertexAdd' });
     const point = snapPoint(edge.point);
     edge.shape.pts.splice(edge.index + 1, 0, { x: point.x, y: point.y });
     state.selected = edge.shape.id;
     state.ghost = null;
     state.lastTransform = null;
+    commitHistory();
     renderInfo();
     draw();
     toast(t('geo.toast.vertexAdded'));
@@ -1364,12 +1693,13 @@
       toast(t('geo.toast.vertexMin'));
       return;
     }
-    pushHistory();
+    pushHistory({ key: 'geo.history.vertexDelete' });
     found.shape.pts.splice(found.index, 1);
     state.selected = found.shape.id;
     state.ghost = null;
     state.lastTransform = null;
     state.hoverVertex = -1;
+    commitHistory();
     renderInfo();
     draw();
     toast(t('geo.toast.vertexRemoved'));
@@ -1391,7 +1721,7 @@
   }
 
   function onDoubleClick(e) {
-    if (state.mode === 'draw') return;
+    if (state.mode === 'draw' || state.mode === 'circle') return;
     const raw = eventWorld(e);
     if (findVertexAt(raw)) return;
     const edge = findEdgeAt(raw);
@@ -1427,6 +1757,14 @@
       return;
     }
 
+    if (state.mode === 'circle') {
+      state.circleDraft = { center: { x: p.x, y: p.y }, radius: 0 };
+      state.ghost = null;
+      state.lastTransform = null;
+      draw();
+      return;
+    }
+
     const hit = hitShape(raw);
     const vertexHit = findVertexAt(raw);
 
@@ -1436,7 +1774,7 @@
         return;
       }
       state.selected = vertexHit.shape.id;
-      pushHistory();
+      pushHistory({ key: 'geo.history.vertexMove' });
       state.drag = {
         kind: 'vertex',
         shape: vertexHit.shape,
@@ -1454,12 +1792,12 @@
     if (state.mode === 'select') {
       if (hit) {
         state.selected = hit.id;
-        pushHistory();
+        pushHistory({ key: 'geo.history.move' });
         state.drag = {
           kind: 'move',
           shape: hit,
           start: p,
-          snapshot: clonePts(hit.pts),
+          snapshot: cloneShape(hit),
           moved: false
         };
         state.ghost = null;
@@ -1491,20 +1829,20 @@
     state.lastTransform = null;
 
     if (state.mode === 'translate') {
-      pushHistory();
+      pushHistory({ key: 'geo.history.translate', params: { x: 0, y: 0 } });
       state.drag = {
         kind: 'translate',
         shape: hit,
         start: p,
         dx: 0,
         dy: 0,
-        snapshot: clonePts(hit.pts),
+        snapshot: cloneShape(hit),
         moved: false
       };
     } else if (state.mode === 'rotate') {
-      const center = centroidOf(hit.pts);
+      const center = shapeCenter(hit);
       const a0 = Math.atan2(p.y - center.y, p.x - center.x);
-      pushHistory();
+      pushHistory({ key: 'geo.history.rotate', params: { a: 0 } });
       state.drag = {
         kind: 'rotate',
         shape: hit,
@@ -1512,20 +1850,20 @@
         start: p,
         startAngle: a0,
         angle: 0,
-        snapshot: clonePts(hit.pts),
+        snapshot: cloneShape(hit),
         moved: false
       };
     } else if (state.mode === 'scale') {
-      const center = centroidOf(hit.pts);
+      const center = shapeCenter(hit);
       const d0 = Math.max(dist(p, center), 0.001);
-      pushHistory();
+      pushHistory({ key: 'geo.history.scale', params: { k: 1 } });
       state.drag = {
         kind: 'scale',
         shape: hit,
         center: center,
         startDist: d0,
         k: 1,
-        snapshot: clonePts(hit.pts),
+        snapshot: cloneShape(hit),
         moved: false
       };
     }
@@ -1536,6 +1874,14 @@
 
   function onPointerMove(e) {
     const raw = eventWorld(e);
+
+    if (state.mode === 'circle' && state.circleDraft) {
+      state.pointer = raw;
+      state.circleDraft.radius = circleRadius(state.circleDraft.center, raw);
+      updateCursor(raw);
+      draw();
+      return;
+    }
 
     if (!state.drag) {
       state.pointer = state.mode === 'draw' ? snapPoint(raw) : raw;
@@ -1563,9 +1909,7 @@
         dy = Math.round(dy);
       }
       d.moved = Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9;
-      d.shape.pts = d.snapshot.map(function (q) {
-        return { x: q.x + dx, y: q.y + dy };
-      });
+      translateShape(d.shape, d.snapshot, dx, dy);
     } else if (d.kind === 'translate') {
       let dx = p.x - d.start.x;
       let dy = p.y - d.start.y;
@@ -1576,10 +1920,8 @@
       d.dx = dx;
       d.dy = dy;
       d.moved = Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9;
-      d.shape.pts = d.snapshot.map(function (q) {
-        return { x: q.x + dx, y: q.y + dy };
-      });
-      state.ghost = { pts: d.snapshot };
+      translateShape(d.shape, d.snapshot, dx, dy);
+      state.ghost = cloneShape(d.snapshot);
     } else if (d.kind === 'rotate') {
       let a = Math.atan2(raw.y - d.center.y, raw.x - d.center.x);
       let delta = a - d.startAngle;
@@ -1587,23 +1929,16 @@
       while (delta < -Math.PI) delta += Math.PI * 2;
       d.angle = delta;
       d.moved = Math.abs(delta) > 1e-4;
-      d.shape.pts = d.snapshot.map(function (q) {
-        return rotatePoint(q, d.center, delta);
-      });
-      state.ghost = { pts: d.snapshot };
+      rotateShape(d.shape, d.snapshot, d.center, delta);
+      state.ghost = cloneShape(d.snapshot);
     } else if (d.kind === 'scale') {
       const dd = dist(raw, d.center);
       let k = dd / d.startDist;
       k = Math.max(0.1, Math.min(10, k));
       d.k = k;
       d.moved = Math.abs(k - 1) > 1e-4;
-      d.shape.pts = d.snapshot.map(function (q) {
-        return {
-          x: d.center.x + (q.x - d.center.x) * k,
-          y: d.center.y + (q.y - d.center.y) * k
-        };
-      });
-      state.ghost = { pts: d.snapshot };
+      scaleShape(d.shape, d.snapshot, d.center, k);
+      state.ghost = cloneShape(d.snapshot);
     }
 
     updateCursor(raw);
@@ -1611,6 +1946,12 @@
   }
 
   function onPointerUp(e) {
+    if (state.circleDraft) {
+      state.circleDraft.radius = circleRadius(state.circleDraft.center, eventWorld(e));
+      finishCircle();
+      return;
+    }
+
     const d = state.drag;
     if (!d) return;
     state.drag = null;
@@ -1618,54 +1959,92 @@
     if (!d.moved) {
       state.history.pop();
       state.ghost = null;
+      renderHistory();
       updateCursor(eventWorld(e));
       draw();
       return;
     }
 
-    const before = d.snapshot;
-    const after = clonePts(d.shape.pts);
+    const circle = isCircle(d.shape);
+    const before = d.kind === 'vertex' ? d.snapshot : transformState(d.snapshot);
+    const after = d.kind === 'vertex' ? clonePts(d.shape.pts) : transformState(d.shape);
 
     if (d.kind === 'translate') {
       state.lastTransform = {
         type: 'translate',
+        circle: circle,
         before: before,
         after: after,
         vector: { x: d.dx, y: d.dy }
       };
-      state.ghost = { pts: before };
+      state.ghost = cloneShape(d.snapshot);
     } else if (d.kind === 'move') {
+      const beforeCenter = shapeCenter(d.snapshot);
+      const afterCenter = shapeCenter(d.shape);
       state.lastTransform = {
         type: 'translate',
+        circle: circle,
         before: before,
         after: after,
         vector: {
-          x: after[0].x - before[0].x,
-          y: after[0].y - before[0].y
+          x: afterCenter.x - beforeCenter.x,
+          y: afterCenter.y - beforeCenter.y
         }
       };
-      state.ghost = { pts: before };
+      state.ghost = cloneShape(d.snapshot);
     } else if (d.kind === 'rotate') {
       state.lastTransform = {
         type: 'rotate',
+        circle: circle,
         before: before,
         after: after,
         angle: d.angle * 180 / Math.PI,
         center: d.center
       };
-      state.ghost = { pts: before };
+      state.ghost = cloneShape(d.snapshot);
     } else if (d.kind === 'scale') {
       state.lastTransform = {
         type: 'scale',
+        circle: circle,
         before: before,
         after: after,
         k: d.k,
         center: d.center
       };
-      state.ghost = { pts: before };
+      state.ghost = cloneShape(d.snapshot);
     } else {
       state.ghost = null;
       state.lastTransform = null;
+    }
+
+    if (d.kind === 'vertex') {
+      const point = d.shape.pts[d.index] || { x: 0, y: 0 };
+      commitHistory({
+        key: 'geo.history.vertexMove',
+        params: {
+          name: VERTEX_NAMES[d.index] || String(d.index + 1),
+          x: point.x,
+          y: point.y
+        }
+      });
+    } else if (d.kind === 'move') {
+      const beforeCenter = shapeCenter(d.snapshot);
+      const afterCenter = shapeCenter(d.shape);
+      commitHistory({
+        key: 'geo.history.move',
+        params: {
+          x: afterCenter.x - beforeCenter.x,
+          y: afterCenter.y - beforeCenter.y
+        }
+      });
+    } else if (d.kind === 'translate') {
+      commitHistory({ key: 'geo.history.translate', params: { x: d.dx, y: d.dy } });
+    } else if (d.kind === 'rotate') {
+      commitHistory({ key: 'geo.history.rotate', params: { a: d.angle * 180 / Math.PI } });
+    } else if (d.kind === 'scale') {
+      commitHistory({ key: 'geo.history.scale', params: { k: d.k } });
+    } else {
+      commitHistory();
     }
 
     updateCursor(eventWorld(e));
@@ -1699,6 +2078,10 @@
         return;
       }
       if (e.key === 'Escape') {
+        if (state.mode === 'circle' && state.circleDraft) {
+          cancelCircleDraft();
+          return;
+        }
         if (state.mode === 'draw' && state.draft.length) {
           cancelDraft();
         }
@@ -1714,6 +2097,7 @@
     updateUI();
     updateFullscreenUI();
     renderInfo();
+    renderHistory();
     draw();
   }
 

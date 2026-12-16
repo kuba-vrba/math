@@ -94,7 +94,7 @@ Engine drží aktuální jazyk v `MatikaI18n.get()`.
 3. ověř, že v žádném jazyce nechybí (chybějící klíč tiše spadne do češtiny).
 
 Klíčové skupiny: `app.*`, `nav.*`, `tab.*`, `lang.*`, `theme.*`, `arith.*`, `op.*`, `error.*`,
-`step.*`, `geo.*`, `geo.stat.*`, `geo.sub.*`, `geo.transform.*`, `geo.hint.*`, `geo.toast.*`.
+`step.*`, `geo.*`, `geo.stat.*`, `geo.sub.*`, `geo.transform.*`, `geo.history.*`, `geo.hint.*`, `geo.toast.*`.
 
 **Pozor na jazykově závislé formátování čísel:** `fmt()` v geometrii a `decimalInfo()`
 v aritmetice volí desetinný separátor podle `MatikaI18n.get()` – angličtina `.`, ostatní `,`.
@@ -121,31 +121,47 @@ Export: `window.MatikaGeometry = { init, resize, refresh }`.
 převádějí mezi světem a pixely. Kreslení vždy přes `draw()`.
 
 **Stav (`state`):** `shapes`, `selected`, `mode`, `grid`, `snap`, `features`, `draft`,
-`pointer`, `hoverVertex`, `hoverShapeId`, `drag`, `ghost`, `lastTransform`, `history`, `nextId`.
-Tvar je `{ id, pts: [{x,y}] }`.
+`circleDraft`, `pointer`, `hoverVertex`, `hoverShapeId`, `drag`, `ghost`, `lastTransform`,
+`history`, `nextId`.
+Tvar je mnohoúhelník `{ id, pts: [{x,y}] }`, nebo kružnice `{ id, type: 'circle', center: {x,y}, radius }`.
+Vždy používej `isCircle()`, `cloneShape()`, `shapeCenter()`, `transformState()`, `translateShape()`,
+`rotateShape()` a `scaleShape()`; nikdy nepředpokládej, že každý tvar má `pts`.
 
-**Režimy:** `select`, `draw`, `translate`, `rotate`, `scale`. Názvy se berou z `t('geo.' + mode)`,
+**Režimy:** `select`, `draw`, `circle`, `translate`, `rotate`, `scale`. Názvy se berou z `t('geo.' + mode)`,
 hinty z `t('geo.hint.' + mode)`. `setMode()` odmítne neznámý režim pomocí toho, že `t()` vrátí
 klíč – při refaktoru tuto pojistku aktualizuj.
 
-**Historie:** `pushHistory()` před každou mutací; snapshot obsahuje tvary a výběr, max 60 položek.
-Když tah skončí bez pohybu (`d.moved === false`), `onPointerUp` poslední položku zase odebere
-(`state.history.pop()`). `undo()` obnoví snapshot a vyčistí `ghost`/`lastTransform`/`draft`.
+**Kružnice:** v režimu `circle` drží `state.circleDraft = { center, radius }`; `pointerdown` nastaví
+střed, `pointermove` mění poloměr (`circleRadius()`, při zapnutém snapu celá čísla) a `pointerup`
+zavolá `finishCircle()`. Příliš malý poloměr se odmítne toastem. `Escape` draft zruší. Kružnice se
+kreslí přes `drawCircleShape()` (střed, poloměr, výplň), náhled přes `drawCircleDraft()` a vybraná
+kružnice má navíc vyznačený střed `S` a poloměr. `renderInfo()` má pro kružnici samostatnou větev
+(obvod, obsah, průměr, rovnice); `drawFeatures()` se pro kružnici rovnou vrací.
+
+**Historie:** `pushHistory(action)` před každou mutací uloží snapshot `{ before, after, action }` (tvary a výběr), max 60 položek; `after` doplní `commitHistory(action)` po dokončení změny (u tažení až v `onPointerUp`). Když tah skončí bez pohybu (`d.moved === false`), `onPointerUp` poslední položku odebere (`state.history.pop()`) a zavolá `renderHistory()`. `undo()` obnoví `entry.before` přes `restoreSnapshot()` (deep copy) a vyčistí `ghost`/`lastTransform`/`draft`. `renderHistory()` kreslí seznam do `#geo-history-list` (nejnovější první, číslované kroky); klik na položku zavolá `restoreHistory(i)`, který obnoví `entry.after`, zkrátí historii na `i + 1` a ukáže toast. Popisky kroků jsou překladové klíče `geo.history.*` s parametry; čísla formátuj až při renderu přes `fmt()`, ať se mění desetinný separátor podle jazyka. `refresh()` musí kromě `renderInfo()` volat i `renderHistory()`.
 
 **Interakce s plátnem (důležité invarianty):**
 
 - `findVertexAt()` hledá vrchol ve všech tvarech od nejvyššího; používá se ve všech režimech
-  kromě `draw`, takže body lze přetahovat i v režimu Posunout/Otočit/Změnit velikost;
+  kromě `draw` a `circle`, takže body lze přetahovat i v režimu Posunout/Otočit/Změnit velikost;
+  `hitVertex()` i `findEdgeAt()` kružnice přeskakují;
+- `hitShape()` u kružnice vybírá bod uvnitř kruhu (s tolerancí k obvodu), u mnohoúhelníku testuje
+  `pointInPolygon()`;
 - `Alt` + klik na vrchol jej smaže (`deleteVertexAt`), minimum jsou 3 vrcholy;
 - dvojklik na hranu přidá vrchol (`onDoubleClick` → `findEdgeAt` → `addVertexOnEdge`);
 - přichytávání je `snapPoint()` = zaokrouhlení na celé jednotky; při tažení vrcholu drží
   `Shift` přichytávání vypnuté (volné souřadnice);
 - tažení vrcholu nesmí být aktivní v režimu `draw` (tam klikání přidává body do `draft`);
+- transformace tažením ukládají `d.snapshot = cloneShape(...)`; v `onPointerMove` je aplikuj přes
+  `translateShape/rotateShape/scaleShape` a `state.ghost = cloneShape(d.snapshot)`;
 - po každé mutaci volej `renderInfo()`, `updateUI()` (kde to dává smysl) a `draw()`;
-- `lastTransform` se nastavuje jen u skutečných transformací, jinak ho vyčisti;
+- `lastTransform` se nastavuje jen u skutečných transformací, jinak ho vyčisti; u kružnice nese
+  `circle: true` a `before/after = { center, radius }`, u mnohoúhelníku pole bodů;
 - `renderInfo()` skládá panel výpočtů; používá `VERTEX_NAMES`, `fmt()` a překladové klíče
-  `geo.stat.*`, `geo.sub.*`, `geo.formula` (placeholdery `{x1}`…`{ty}`);
-- `transformHTML()` překládá popisy posunutí/otočení/stejnolehlosti.
+  `geo.stat.*`, `geo.sub.*`, `geo.formula` (placeholdery `{x1}`…`{ty}`), pro kružnici
+  `geo.formula.circle`;
+- `transformHTML()` překládá popisy posunutí/otočení/stejnolehlosti; pro kružnici používá
+  `geo.mapping.circle`.
 
 **Fullscreen:** cílem je `.canvas-wrap` (rodič canvasu). Tlačítko `#toggle-fullscreen`,
 klávesa `F` (mimo input/select/textarea). `fullscreenchange` aktualizuje popisek/ikonu
@@ -167,7 +183,7 @@ Export: `window.MatikaArithmetic = { init, refresh }`.
   po změně jazyka znovu přeložit. `lastCalc` a `lastError` drží poslední stav.
 - `refresh()` po změně jazyka znovu vykreslí historii, případně chybu, nebo znovu spočítá
   poslední příklad (bez přidání do historie). Prázdný stav používá `arith.emptyHtml`.
-- Historie je pouze v paměti, max 6 položek; kliknutím na `.history-item` se příklad načte.
+- Historie je uložená v `localStorage` pod klíčem `matika-arith-history` (max 6 položek, nejnovější první); při startu ji načte `loadHistory()` s validací a `addHistory()` ji ukládá přes `saveHistory()`. Stejný příklad se před vložením deduplikuje. Kliknutím na `.history-item` se příklad načte.
 - Kroky jsou objekty `{ title, body, math }`; `renderSteps()` sestaví DOM a badge přes
   `tp('arith.steps', n)`.
 
@@ -179,7 +195,7 @@ Export: `window.MatikaArithmetic = { init, refresh }`.
   `#arith-result`, `#result-frac`, `#result-decimal`, `#result-mixed`, `#history-list`,
   `#steps-badge`, `#arith-steps`, `.op[data-op]`, `.example[data-a][data-b][data-op]`, `.step`;
 - geometrie: `#geo-canvas`, `#canvas-badge`, `#canvas-hint`, `#shape-badge`, `#geo-info`,
-  `#toggle-fullscreen`, `#draw-actions`, `#finish-shape`, `#undo-point`, `#cancel-draw`,
+  `#geo-history-list`, `#toggle-fullscreen`, `#draw-actions`, `#finish-shape`, `#undo-point`, `#cancel-draw`,
   `#toggle-grid`, `#toggle-snap`, `#f-centroid`, `#f-altitudes`, `#f-circum`, `#f-incircle`,
   `#f-sidebis`, `#f-anglebis`, `#dx`, `#dy`, `#apply-translate`, `#angle`, `#scale-k`,
   `#center-mode`, `#apply-rotate`, `#apply-scale`, `#delete-shape`, `#clear-canvas`,
@@ -243,6 +259,16 @@ ev('pointerdown', pt(0, 0)); ev('pointerup', pt(0, 0)); // klik = bod
 ev('pointerdown', pt(4, 0)); ev('pointermove', pt(5, 0)); ev('pointerup', pt(5, 0)); // tah
 ```
 
+**Kružnice:**
+
+```js
+document.querySelector('.tool[data-mode="circle"]').click();
+ev('pointerdown', pt(2, 1));  // střed
+ev('pointermove', pt(6, 1));  // poloměr (se snapem celá čísla)
+ev('pointerup', pt(6, 1));    // vznikne kružnice, režim se přepne na select
+// výběr, posun tažením středu, změna velikosti v režimu scale, otočení kolem počátku
+```
+
 **Kontrola překladových klíčů (Python):**
 
 ```py
@@ -253,9 +279,9 @@ js = ''.join(pathlib.Path(f'js/{n}.js').read_text(encoding='utf-8')
 used = set(re.findall(r'data-i18n(?:-html|-title|-aria|-placeholder)?="([^"]+)"', html))
 used |= set(re.findall(r"\b(?:t|tp)\(\s*'([a-zA-Z0-9_.]+)'", js))
 used |= set(re.findall(r"'([a-zA-Z0-9_]+\.[a-zA-Z0-9_.]+)'", js))
-used |= {'geo.' + m for m in ('select', 'draw', 'translate', 'rotate', 'scale')}
-used |= {'geo.hint.' + m for m in ('select', 'draw', 'translate', 'rotate', 'scale')}
-for code in ('cs', 'en', 'vi'):
+used |= {'geo.' + m for m in ('select', 'draw', 'circle', 'translate', 'rotate', 'scale')}
+used |= {'geo.hint.' + m for m in ('select', 'draw', 'circle', 'translate', 'rotate', 'scale')}
+for code in ('cs', 'en', 'de', 'es', 'vi'):
     txt = pathlib.Path(f'js/lang-{code}.js').read_text(encoding='utf-8')
     keys = set(re.findall(r"'([a-zA-Z0-9_.]+)':", txt))
     missing = sorted(k for k in used - keys
