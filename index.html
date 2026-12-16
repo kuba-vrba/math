@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Zlomky a geometrie online">
+  <title>Matika — zlomky a geometrie</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('matika-theme');
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="logo">∑</div>
+        <div class="brand-text">
+          <h1>Matika</h1>
+          <p data-i18n="app.tagline">Zlomky a geometrie online</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sekce" data-i18n-aria="nav.sections">
+        <button class="tab active" data-page="arithmetic" role="tab" aria-selected="true" data-i18n="tab.arithmetic">Aritmetika</button>
+        <button class="tab" data-page="geometry" role="tab" aria-selected="false" data-i18n="tab.geometry">Geometrie</button>
+      </nav>
+      <div class="prefs">
+        <label class="lang-select">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+          <span class="sr-only" data-i18n="lang.label">Jazyk</span>
+          <select id="lang-select" aria-label="Jazyk" data-i18n-aria="lang.label">
+            <option value="cs">Čeština</option>
+            <option value="en">English</option>
+            <option value="vi">Tiếng Việt</option>
+          </select>
+        </label>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Tmavý režim" aria-label="Tmavý režim" data-i18n-title="theme.toDark" data-i18n-aria="theme.toDark">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================= ARITMETIKA ================= -->
+    <section id="page-arithmetic" class="page active">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow" data-i18n="arith.eyebrow">Aritmetika</span>
+          <h2 data-i18n="arith.title">Kalkulačka zlomků s postupem</h2>
+          <p data-i18n="arith.desc">Zadej dva zlomky, vyber operaci a podívej se, jak se počítá krok za krokem.</p>
+        </div>
+        <div class="examples">
+          <span class="examples-label" data-i18n="arith.examples">Zkus příklad:</span>
+          <button class="chip example" data-a="1/2" data-b="1/3" data-op="+">1/2 + 1/3</button>
+          <button class="chip example" data-a="3/4" data-b="1/6" data-op="−">3/4 − 1/6</button>
+          <button class="chip example" data-a="2/3" data-b="3/5" data-op="×">2/3 × 3/5</button>
+          <button class="chip example" data-a="5/6" data-b="2/3" data-op="÷">5/6 ÷ 2/3</button>
+          <button class="chip example" data-a="7/4" data-b="1/2" data-op="+">7/4 + 1/2</button>
+        </div>
+      </div>
+
+      <div class="arith-grid">
+        <div class="arith-left">
+          <section class="card calculator">
+            <form id="fraction-form" novalidate>
+              <div class="calc-row">
+                <div class="fraction-box">
+                  <label data-i18n="arith.first">První zlomek</label>
+                  <div class="fraction-input">
+                    <input id="a-num" type="number" inputmode="numeric" step="1" value="1" aria-label="Čitatel prvního zlomku" data-i18n-aria="arith.num1">
+                    <div class="fraction-bar"></div>
+                    <input id="a-den" type="number" inputmode="numeric" step="1" value="2" aria-label="Jmenovatel prvního zlomku" data-i18n-aria="arith.den1">
+                  </div>
+                </div>
+
+                <div class="operators" role="group" aria-label="Operace" data-i18n-aria="arith.ops">
+                  <button type="button" class="op active" data-op="+" aria-label="Sčítání" data-i18n-aria="op.add">+</button>
+                  <button type="button" class="op" data-op="−" aria-label="Odčítání" data-i18n-aria="op.sub">−</button>
+                  <button type="button" class="op" data-op="×" aria-label="Násobení" data-i18n-aria="op.mul">×</button>
+                  <button type="button" class="op" data-op="÷" aria-label="Dělení" data-i18n-aria="op.div">÷</button>
+                </div>
+
+                <div class="fraction-box">
+                  <label data-i18n="arith.second">Druhý zlomek</label>
+                  <div class="fraction-input">
+                    <input id="b-num" type="number" inputmode="numeric" step="1" value="1" aria-label="Čitatel druhého zlomku" data-i18n-aria="arith.num2">
+                    <div class="fraction-bar"></div>
+                    <input id="b-den" type="number" inputmode="numeric" step="1" value="3" aria-label="Jmenovatel druhého zlomku" data-i18n-aria="arith.den2">
+                  </div>
+                </div>
+              </div>
+
+              <p class="form-error" id="arith-error" hidden></p>
+
+              <button class="btn primary big" type="submit" data-i18n="arith.calc">Vypočítat postup</button>
+            </form>
+
+            <div class="result" id="arith-result" hidden>
+              <span class="result-label" data-i18n="arith.result">Výsledek</span>
+              <div class="result-main">
+                <span class="result-frac" id="result-frac"></span>
+                <span class="result-dec" id="result-decimal"></span>
+              </div>
+              <div class="result-sub" id="result-mixed"></div>
+            </div>
+          </section>
+
+          <section class="card history-card">
+            <h3 data-i18n="arith.history">Historie</h3>
+            <div class="history" id="history-list">
+              <p class="empty-mini" data-i18n="arith.historyEmpty">Zatím nic spočítáno.</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="card steps-card">
+          <div class="steps-head">
+            <h3 data-i18n="arith.steps">Postup výpočtu</h3>
+            <span class="steps-badge" id="steps-badge" data-i18n="arith.stepsIdle">krok za krokem</span>
+          </div>
+          <div id="arith-steps" class="steps">
+            <div class="empty-state">
+              <div class="empty-icon">÷</div>
+              <p data-i18n-html="arith.emptyHtml"><b>Tady se objeví postup.</b><br>Zadej zlomky a zmáčkni „Vypočítat postup“.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ================= GEOMETRIE ================= -->
+    <section id="page-geometry" class="page">
+      <div class="page-head">
+        <div>
+          <span class="eyebrow" data-i18n="geo.eyebrow">Geometrie</span>
+          <h2 data-i18n="geo.title">Rýsování a zkoumání tvarů</h2>
+          <p data-i18n="geo.desc">Kresli trojúhelníky a mnohoúhelníky. Hledej těžiště, výšky, kružnice a zkoušej posunutí, otočení i změnu velikosti.</p>
+        </div>
+      </div>
+
+      <div class="geo-layout">
+        <aside class="card geo-panel">
+          <section>
+            <h3 data-i18n="geo.tools">Nástroje</h3>
+            <div class="tool-grid">
+              <button class="tool active" data-mode="select" title="Vybrat a upravit tvar" data-i18n-title="geo.select.title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6.2 1.6L10 20 5 3z"/></svg>
+                <span data-i18n="geo.select">Vybrat</span>
+              </button>
+              <button class="tool" data-mode="draw" title="Kreslit mnohoúhelník" data-i18n-title="geo.draw.title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16l-1 4z"/></svg>
+                <span data-i18n="geo.draw">Kreslit</span>
+              </button>
+              <button class="tool" data-mode="translate" title="Posunout tvar tahem" data-i18n-title="geo.translate.title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 6l6 6-6 6"/></svg>
+                <span data-i18n="geo.translate">Posunout</span>
+              </button>
+              <button class="tool" data-mode="rotate" title="Otočit tvar tahem" data-i18n-title="geo.rotate.title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>
+                <span data-i18n="geo.rotate">Otočit</span>
+              </button>
+              <button class="tool wide" data-mode="scale" title="Změnit velikost tahem" data-i18n-title="geo.scale.title">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L20 4M14 4h6v6M4 14v6h6"/></svg>
+                <span data-i18n="geo.scale">Změnit velikost</span>
+              </button>
+            </div>
+
+            <div class="draw-actions" id="draw-actions" hidden>
+              <button class="btn small" id="finish-shape" type="button" data-i18n="geo.finish">Dokončit tvar</button>
+              <button class="btn small ghost" id="undo-point" type="button" data-i18n="geo.undoPoint">Zpět bod</button>
+              <button class="btn small ghost" id="cancel-draw" type="button" data-i18n="geo.cancel">Zrušit</button>
+            </div>
+
+            <p class="hint" id="mode-hint"></p>
+          </section>
+
+          <section>
+            <h3 data-i18n="geo.view">Zobrazení</h3>
+            <label class="switch"><input type="checkbox" id="toggle-grid" checked><span data-i18n="geo.grid">Mřížka</span></label>
+            <label class="switch"><input type="checkbox" id="toggle-snap" checked><span data-i18n="geo.snap">Přichytávání k mřížce</span></label>
+          </section>
+
+          <section>
+            <h3 data-i18n="geo.props">Vlastnosti tvaru</h3>
+            <label class="switch"><input type="checkbox" id="f-centroid" checked><span data-i18n="geo.centroid">Těžiště a těžnice</span></label>
+            <label class="switch"><input type="checkbox" id="f-altitudes"><span data-i18n="geo.altitudes">Výšky a ortocentrum</span></label>
+            <label class="switch"><input type="checkbox" id="f-circum"><span data-i18n="geo.circum">Kružnice opsaná</span></label>
+            <label class="switch"><input type="checkbox" id="f-incircle"><span data-i18n="geo.incircle">Kružnice vepsaná</span></label>
+            <label class="switch"><input type="checkbox" id="f-sidebis"><span data-i18n="geo.sidebis">Osy stran</span></label>
+            <label class="switch"><input type="checkbox" id="f-anglebis"><span data-i18n="geo.anglebis">Osy úhlů</span></label>
+            <p class="mini-note" data-i18n="geo.propsNote">Výšky, kružnice a osy se rýsují u trojúhelníku.</p>
+          </section>
+
+          <section>
+            <h3 data-i18n="geo.translation">Posunutí</h3>
+            <div class="field-row">
+              <label class="field"><span data-i18n="geo.dx">dx</span>
+                <input type="number" id="dx" value="4" step="1">
+              </label>
+              <label class="field"><span data-i18n="geo.dy">dy</span>
+                <input type="number" id="dy" value="-3" step="1">
+              </label>
+            </div>
+            <button class="btn small" id="apply-translate" type="button" data-i18n="geo.translateApply">Posunout o vektor</button>
+          </section>
+
+          <section>
+            <h3 data-i18n="geo.rotation">Otočení a stejnolehlost</h3>
+            <div class="field-row">
+              <label class="field"><span data-i18n="geo.angle">Úhel (°)</span>
+                <input type="number" id="angle" value="90" step="5">
+              </label>
+              <label class="field"><span data-i18n="geo.coefficient">Koeficient k</span>
+                <input type="number" id="scale-k" value="1.5" step="0.1">
+              </label>
+            </div>
+            <label class="field"><span data-i18n="geo.center">Střed transformace</span>
+              <select id="center-mode">
+                <option value="centroid" data-i18n="geo.centerCentroid">těžiště tvaru</option>
+                <option value="origin" data-i18n="geo.centerOrigin">počátek [0; 0]</option>
+                <option value="vertex" data-i18n="geo.centerVertex">první vrchol</option>
+              </select>
+            </label>
+            <div class="btn-row">
+              <button class="btn small" id="apply-rotate" type="button" data-i18n="geo.applyRotate">Otočit</button>
+              <button class="btn small" id="apply-scale" type="button" data-i18n="geo.applyScale">Změnit velikost</button>
+            </div>
+          </section>
+
+          <section>
+            <h3 data-i18n="geo.shape">Tvar</h3>
+            <div class="btn-row">
+              <button class="btn small ghost" id="delete-shape" type="button" data-i18n="geo.deleteSelected">Smazat vybraný</button>
+              <button class="btn small ghost" id="clear-canvas" type="button" data-i18n="geo.clearAll">Vymazat vše</button>
+            </div>
+            <button class="btn small ghost full" id="undo" type="button" title="Ctrl+Z" data-i18n="geo.undo">Zpět krok (Ctrl+Z)</button>
+          </section>
+        </aside>
+
+        <div class="canvas-column">
+          <div class="canvas-wrap">
+            <canvas id="geo-canvas" aria-label="Rýsovací plátno s mřížkou" data-i18n-aria="geo.canvasLabel"></canvas>
+            <button class="canvas-btn" id="toggle-fullscreen" type="button" title="Celá obrazovka" aria-label="Celá obrazovka" data-i18n-title="geo.fullscreen" data-i18n-aria="geo.fullscreen">
+              <svg class="fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <svg class="fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+            </button>
+            <div class="canvas-badge" id="canvas-badge">Režim: Vybrat</div>
+            <div class="canvas-hint" id="canvas-hint"></div>
+          </div>
+
+          <section class="card calc-panel">
+            <div class="calc-panel-head">
+              <h3 data-i18n="geo.calcTitle">Výpočty a souřadnice</h3>
+              <span class="shape-badge" id="shape-badge">žádný tvar</span>
+            </div>
+            <div class="legend">
+              <span><i style="background:#ef4444"></i><span data-i18n="geo.legend.centroid">Těžiště</span></span>
+              <span><i style="background:#22c55e"></i><span data-i18n="geo.legend.median">Těžnice</span></span>
+              <span><i style="background:#0ea5e9"></i><span data-i18n="geo.legend.altitude">Výšky</span></span>
+              <span><i style="background:#0369a1"></i><span data-i18n="geo.legend.ortho">Ortocentrum</span></span>
+              <span><i style="background:#a855f7"></i><span data-i18n="geo.legend.circum">Kružnice opsaná</span></span>
+              <span><i style="background:#ec4899"></i><span data-i18n="geo.legend.incircle">Kružnice vepsaná</span></span>
+              <span><i style="background:#f97316"></i><span data-i18n="geo.legend.sidebis">Osy stran</span></span>
+              <span class="legend-note" data-i18n="geo.legend.unit">1 dílek = 1 jednotka</span>
+            </div>
+            <div id="geo-info" class="geo-info">
+              <p class="empty-info" data-i18n-html="geo.emptyInfo">Klikni na tvar pro zobrazení výpočtů, nebo nakresli nový nástrojem <b>Kreslit</b>. 1 dílek mřížky = 1 jednotka.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/lang-cs.js" defer></script>
+  <script src="js/lang-en.js" defer></script>
+  <script src="js/lang-vi.js" defer></script>
+  <script src="js/i18n.js" defer></script>
+  <script src="js/arithmetic.js" defer></script>
+  <script src="js/geometry.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

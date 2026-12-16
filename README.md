@@ -1,0 +1,64 @@
+# Matika — zlomky a geometrie
+
+Malá webová aplikace pro procvičování matematiky. Běží čistě v prohlížeči, bez instalace a bez serveru.
+
+## Spuštění
+
+Otevři soubor `index.html` v prohlížeči (dvojklikem). Všechno funguje i offline.
+
+## Jazyky, motiv a celá obrazovka
+
+- přepínač jazyků v hlavičce: **čeština**, **angličtina** a **vietnamština** — volba se pamatuje v prohlížeči,
+- přepínač **světlého a tmavého režimu** (ikona měsíce/slunce), volba se také pamatuje,
+- plátno geometrie lze roztáhnout na **celou obrazovku** tlačítkem vpravo nahoře (nebo klávesou `F`).
+
+## Aritmetika
+
+- kalkulačka dvou zlomků pro `+`, `−`, `×` a `÷`,
+- kompletní postup krok za krokem: společný jmenovatel, práce s čitateli, krácení, smíšené číslo a desetinné vyjádření,
+- podpora záporných zlomků a nepravých zlomků,
+- historie posledních výpočtů (kliknutím se příklad znovu načte),
+- připravené příklady jedním kliknutím.
+
+## Geometrie
+
+- kreslení trojúhelníků a mnohoúhelníků klikáním do mřížky,
+- přichytávání k mřížce (1 dílek = 1 jednotka),
+- těžiště a těžnice (i pro obecný mnohoúhelník),
+- výšky, ortocentrum a vyznačení pravých úhlů,
+- kružnice opsaná, kružnice vepsaná,
+- osy stran a osy úhlů,
+- posunutí tahem i přesným vektorem `dx`, `dy`,
+- otočení tahem i o zadaný úhel kolem těžiště, počátku nebo vrcholu,
+- stejnolehlost (změna velikosti) tahem i koeficientem,
+- panel výpočtů se souřadnicemi vrcholů, délkami stran, obsahem, obvodem a středem,
+- zpět krok (i `Ctrl+Z`), mazání tvaru a mazání celého plátna.
+
+### Ovládání
+
+| Akce | Jak |
+| --- | --- |
+| Výběr tvaru | kliknutí na tvar |
+| Úprava vrcholu | tažení za vrchol (funguje ve všech režimech kromě kreslení); s `Shift` se obejde přichytávání k mřížce |
+| Přidání vrcholu | dvojklik na stranu tvaru |
+| Odebrání vrcholu | `Alt` + kliknutí na vrchol (tvar musí mít aspoň 3 vrcholy) |
+| Posun celého tvaru | tažení za plochu v režimu **Vybrat** |
+| Uzavření kresleného tvaru | kliknutí na první bod, `Enter` nebo **Dokončit tvar** |
+| Zrušení kreslení | `Esc` |
+| Smazání vybraného tvaru | `Delete` / `Backspace` |
+| Zpět | `Ctrl+Z` nebo tlačítko **Zpět krok** |
+| Celá obrazovka | tlačítko v rohu plátna nebo `F` |
+
+## Struktura
+
+```
+index.html        – stránka a obsah obou sekcí
+styles.css        – vzhled, světlý a tmavý motiv, responzivita
+js/i18n.js        – překladový engine a přepínání jazyka
+js/lang-cs.js     – české texty
+js/lang-en.js     – anglické texty
+js/lang-vi.js     – vietnamské texty
+js/arithmetic.js  – výpočty zlomků a generování postupu
+js/geometry.js    – plátno, rýsování, vlastnosti a transformace
+js/app.js         – přepínání sekcí, motiv a start
+```
